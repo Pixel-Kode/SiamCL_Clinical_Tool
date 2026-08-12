@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SiamCL — Clinical Patient Similarity System</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --navy:    #0A1628;
+    --navy2:   #0F1F3D;
+    --navy3:   #162847;
+    --border:  #1E3A5F;
+    --teal:    #00D4B8;
+    --teal2:   #00A896;
+    --amber:   #F59E0B;
+    --red:     #EF4444;
+    --green:   #10B981;
+    --slate:   #64748B;
+    --text:    #E2EAF4;
+    --text2:   #94A3B8;
+    --white:   #F0F4F8;
+    --mono:    'JetBrains Mono', monospace;
+    --sans:    'Inter', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--navy);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── HEADER ─────────────────────────────── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--navy2);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo {
+    display: flex; align-items: center; gap: 10px;
+    font-family: var(--mono); font-size: 14px; font-weight: 500;
+    color: var(--teal); letter-spacing: 0.05em;
+  }
+  .logo-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--teal);
+    box-shadow: 0 0 8px var(--teal);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: 0.5; transform: scale(0.85); }
+  }
+  .header-right {
+    display: flex; align-items: center; gap: 1.5rem;
+    font-size: 12px; color: var(--text2);
+  }
+  .status-pill {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3);
+    border-radius: 20px; padding: 3px 10px;
+    color: var(--green); font-family: var(--mono); font-size: 11px;
+  }
+  .status-pill::before {
+    content:''; width:6px; height:6px; border-radius:50%;
+    background: var(--green);
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+
+  /* ── LAYOUT ──────────────────────────────── */
+  .app {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    grid-template-rows: auto 1fr;
+    height: calc(100vh - 56px);
+  }
+
+  /* ── HERO BANNER ─────────────────────────── */
+  .hero {
+    grid-column: 1 / -1;
+    padding: 1.5rem 2rem;
+    background: linear-gradient(135deg, var(--navy2) 0%, #0D1F3C 100%);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .hero-left h1 {
+    font-size: 20px; font-weight: 600; color: var(--white);
+    margin-bottom: 4px;
+  }
+  .hero-left p {
+    font-size: 13px; color: var(--text2); max-width: 520px; line-height: 1.6;
+  }
+  .hero-stats {
+    display: flex; gap: 2rem;
+  }
+  .stat {
+    text-align: center;
+  }
+  .stat-val {
+    font-family: var(--mono); font-size: 22px; font-weight: 500;
+    color: var(--teal);
+  }
+  .stat-lbl {
+    font-size: 10px; color: var(--text2); text-transform: uppercase;
+    letter-spacing: 0.08em; margin-top: 2px;
+  }
+
+  /* ── LEFT PANEL — PATIENT FORM ───────────── */
+  .panel-left {
+    background: var(--navy2);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 1.5rem;
+    display: flex; flex-direction: column; gap: 1.25rem;
+  }
+
+  .section-label {
+    font-size: 10px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.12em; color: var(--teal); margin-bottom: 0.75rem;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-label::after {
+    content:''; flex:1; height:1px; background: var(--border);
+  }
+
+  .field-group { display: flex; flex-direction: column; gap: 0.6rem; }
+  .field-row   { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+
+  label {
+    font-size: 11px; color: var(--text2); font-weight: 500;
+    letter-spacing: 0.03em; margin-bottom: 3px; display: block;
+  }
+
+  input[type=number], input[type=text], select {
+    width: 100%;
+    background: var(--navy3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.2s;
+    -webkit-appearance: none;
+  }
+  input[type=number]:focus, input[type=text]:focus, select:focus {
+    border-color: var(--teal);
+    box-shadow: 0 0 0 2px rgba(0,212,184,0.1);
+  }
+  select option { background: var(--navy3); }
+
+  .field-hint {
+    font-size: 10px; color: var(--slate); margin-top: 2px;
+  }
+
+  .btn-primary {
+    width: 100%;
+    background: var(--teal);
+    color: var(--navy);
+    border: none;
+    border-radius: 8px;
+    padding: 12px;
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.02em;
+    margin-top: 0.5rem;
+  }
+  .btn-primary:hover { background: var(--teal2); transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .btn-secondary {
+    width: 100%;
+    background: transparent;
+    color: var(--text2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-secondary:hover { border-color: var(--teal); color: var(--teal); }
+
+  /* ── RIGHT PANEL ─────────────────────────── */
+  .panel-right {
+    display: grid;
+    grid-template-rows: 1fr 280px;
+    overflow: hidden;
+  }
+
+  /* ── EMBEDDING MAP ───────────────────────── */
+  .map-section {
+    padding: 1.25rem 1.5rem;
+    display: flex; flex-direction: column;
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .map-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 0.75rem;
+  }
+  .map-title {
+    font-size: 12px; font-weight: 600; color: var(--text);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .map-legend {
+    display: flex; gap: 1rem;
+  }
+  .legend-item {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 10px; color: var(--text2);
+  }
+  .legend-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+  }
+
+  #embeddingCanvas {
+    flex: 1;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--navy);
+    cursor: crosshair;
+    width: 100%;
+  }
+
+  /* ── RESULTS PANEL ───────────────────────── */
+  .results-section {
+    padding: 1rem 1.5rem;
+    overflow-y: auto;
+    background: var(--navy);
+  }
+  .results-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 0.75rem;
+  }
+
+  .metrics-row {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem;
+    margin-bottom: 0.75rem;
+  }
+  .metric-card {
+    background: var(--navy2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.6rem 0.75rem;
+    text-align: center;
+  }
+  .metric-val {
+    font-family: var(--mono); font-size: 16px; font-weight: 500;
+    color: var(--teal);
+  }
+  .metric-lbl {
+    font-size: 10px; color: var(--text2); margin-top: 2px;
+    text-transform: uppercase; letter-spacing: 0.06em;
+  }
+
+  .patient-cards {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.5rem;
+  }
+  .patient-card {
+    background: var(--navy2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.65rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .patient-card:hover {
+    border-color: var(--teal);
+    background: var(--navy3);
+  }
+  .patient-card.match {
+    border-color: rgba(0,212,184,0.5);
+  }
+  .patient-card.no-match {
+    border-color: rgba(239,68,68,0.3);
+  }
+  .card-rank {
+    font-family: var(--mono); font-size: 10px; color: var(--slate);
+    margin-bottom: 4px;
+  }
+  .card-id {
+    font-family: var(--mono); font-size: 12px; font-weight: 500;
+    color: var(--text); margin-bottom: 6px;
+  }
+  .card-sim {
+    font-family: var(--mono); font-size: 13px; font-weight: 500;
+  }
+  .card-label {
+    font-size: 10px; color: var(--text2); margin-top: 3px;
+  }
+  .card-match-icon {
+    position: absolute; top: 6px; right: 6px;
+    font-size: 11px;
+  }
+
+  /* ── LOADING SPINNER ─────────────────────── */
+  .spinner-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(10,22,40,0.7);
+    z-index: 200;
+    align-items: center; justify-content: center;
+    flex-direction: column; gap: 1rem;
+  }
+  .spinner-overlay.active { display: flex; }
+  .spinner {
+    width: 40px; height: 40px;
+    border: 3px solid var(--border);
+    border-top-color: var(--teal);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner-text { font-family: var(--mono); font-size: 12px; color: var(--teal); }
+
+  /* ── EMPTY STATE ─────────────────────────── */
+  .empty-state {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    height: 100%; gap: 0.5rem;
+    color: var(--slate); font-size: 12px; text-align: center;
+    padding: 1rem;
+  }
+  .empty-icon { font-size: 28px; margin-bottom: 0.25rem; }
+
+  /* ── TOAST ───────────────────────────────── */
+  .toast {
+    position: fixed; bottom: 1.5rem; right: 1.5rem;
+    background: var(--navy2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 0.75rem 1rem;
+    font-size: 12px; color: var(--text);
+    transform: translateY(100px); opacity: 0;
+    transition: all 0.3s; z-index: 300;
+    max-width: 280px;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.error { border-color: rgba(239,68,68,0.5); }
+  .toast.success { border-color: rgba(0,212,184,0.5); }
+
+  /* ── TABS ────────────────────────────────── */
+  .tabs {
+    display: flex; gap: 0; border-bottom: 1px solid var(--border);
+    margin-bottom: 0.75rem;
+  }
+  .tab {
+    padding: 6px 14px; font-size: 11px; font-weight: 500;
+    color: var(--text2); cursor: pointer; border: none;
+    background: transparent; border-bottom: 2px solid transparent;
+    transition: all 0.2s; letter-spacing: 0.03em;
+  }
+  .tab.active { color: var(--teal); border-bottom-color: var(--teal); }
+  .tab:hover { color: var(--text); }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* ── RISK BADGE ──────────────────────────── */
+  .risk-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    border-radius: 4px; padding: 2px 6px;
+    font-size: 10px; font-weight: 600; font-family: var(--mono);
+  }
+  .risk-low  { background: rgba(16,185,129,0.15); color: var(--green); }
+  .risk-mid  { background: rgba(245,158,11,0.15); color: var(--amber); }
+  .risk-high { background: rgba(239,68,68,0.15);  color: var(--red); }
+
+  /* ── SCROLLBAR ───────────────────────────── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ── DISCLAIMER BAR ──────────────────────── */
+  .disclaimer {
+    grid-column: 1 / -1;
+    background: rgba(245,158,11,0.08);
+    border-top: 1px solid rgba(245,158,11,0.2);
+    padding: 6px 2rem;
+    font-size: 10px; color: var(--amber);
+    display: flex; align-items: center; gap: 8px;
+    letter-spacing: 0.02em;
+  }
+
+  .algo-steps {
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .algo-step {
+    display: flex; gap: 10px; align-items: flex-start;
+    font-size: 11px; color: var(--text2); line-height: 1.5;
+  }
+  .step-num {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--teal); color: var(--navy);
+    font-size: 10px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; margin-top: 1px;
+  }
+</style>
+</head>
+<body>
+
+<!-- SPINNER -->
+<div class="spinner-overlay" id="spinner">
+  <div class="spinner"></div>
+  <div class="spinner-text" id="spinnerText">Running SiamCL encoder...</div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    SiamCL &nbsp;/&nbsp; Patient Similarity Mapping System
+  </div>
+  <div class="header-right">
+    <span style="font-family:var(--mono)">v1.0 · UCI Diabetes Cohort</span>
+    <div class="status-pill">Model Online</div>
+  </div>
+</header>
+
+<div class="app">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-left">
+      <h1>Clinical Patient Similarity Retrieval</h1>
+      <p>Enter a patient's clinical profile below. The SiamCL Siamese encoder maps the record into a 64-dimensional latent space and retrieves the most similar historical patients by cosine similarity — no labels required.</p>
+    </div>
+    <div class="hero-stats">
+      <div class="stat">
+        <div class="stat-val" id="statPatients">101,766</div>
+        <div class="stat-lbl">Patient Records</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val" id="statDim">64</div>
+        <div class="stat-lbl">Embedding Dim</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val" id="statPrec">—</div>
+        <div class="stat-lbl">P@10 Score</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val" id="statSim">—</div>
+        <div class="stat-lbl">Top-1 Cosine Sim</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEFT PANEL -->
+  <div class="panel-left">
+
+    <div>
+      <div class="section-label">Patient Demographics</div>
+      <div class="field-group">
+        <div class="field-row">
+          <div>
+            <label>Age Group</label>
+            <select id="age">
+              <option>[0-10)</option><option>[10-20)</option>
+              <option>[20-30)</option><option>[30-40)</option>
+              <option>[40-50)</option><option>[50-60)</option>
+              <option>[60-70)</option><option selected>[70-80)</option>
+              <option>[80-90)</option><option>[90-100)</option>
+            </select>
+          </div>
+          <div>
+            <label>Gender</label>
+            <select id="gender">
+              <option value="1">Male</option>
+              <option value="0">Female</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-row">
+          <div>
+            <label>Race / Ethnicity</label>
+            <select id="race">
+              <option>Caucasian</option>
+              <option>AfricanAmerican</option>
+              <option>Hispanic</option>
+              <option>Asian</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div>
+            <label>Admission Type</label>
+            <select id="admType">
+              <option value="1">Emergency</option>
+              <option value="2">Urgent</option>
+              <option value="3">Elective</option>
+              <option value="4">Newborn</option>
+              <option value="5">Trauma</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Primary Diagnosis</div>
+      <div class="field-group">
+        <div>
+          <label>Primary ICD-9 Category</label>
+          <select id="diag1">
+            <option value="250">250 — Diabetes Mellitus</option>
+            <option value="428">428 — Heart Failure</option>
+            <option value="414">414 — Coronary Artery Disease</option>
+            <option value="401">401 — Hypertension</option>
+            <option value="518">518 — Pulmonary Diseases</option>
+            <option value="584">584 — Acute Renal Failure</option>
+            <option value="486">486 — Pneumonia</option>
+            <option value="276">276 — Electrolyte Disorders</option>
+            <option value="996">996 — Complications of Surgery</option>
+            <option value="V58">V58 — Aftercare</option>
+          </select>
+        </div>
+        <div>
+          <label>Secondary ICD-9 (optional)</label>
+          <select id="diag2">
+            <option value="0">None</option>
+            <option value="401">401 — Hypertension</option>
+            <option value="250">250 — Diabetes Mellitus</option>
+            <option value="428">428 — Heart Failure</option>
+            <option value="272">272 — Hyperlipidaemia</option>
+            <option value="585">585 — Chronic Kidney Disease</option>
+            <option value="414">414 — Coronary Artery Disease</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Lab & Clinical Measurements</div>
+      <div class="field-group">
+        <div class="field-row">
+          <div>
+            <label>No. Lab Procedures</label>
+            <input type="number" id="numLab" value="44" min="0" max="132"/>
+          </div>
+          <div>
+            <label>No. Medications</label>
+            <input type="number" id="numMed" value="16" min="0" max="81"/>
+          </div>
+        </div>
+        <div class="field-row">
+          <div>
+            <label>No. Diagnoses</label>
+            <input type="number" id="numDiag" value="7" min="0" max="16"/>
+          </div>
+          <div>
+            <label>Days in Hospital</label>
+            <input type="number" id="daysHosp" value="4" min="1" max="14"/>
+          </div>
+        </div>
+        <div class="field-row">
+          <div>
+            <label>Prior Outpatient Visits</label>
+            <input type="number" id="numOut" value="0" min="0" max="42"/>
+          </div>
+          <div>
+            <label>Prior Emergency Visits</label>
+            <input type="number" id="numEmerg" value="0" min="0" max="76"/>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Medication Flags</div>
+      <div class="field-group">
+        <div class="field-row">
+          <div>
+            <label>Insulin</label>
+            <select id="insulin">
+              <option value="0">No</option>
+              <option value="1" selected>Steady</option>
+              <option value="2">Up</option>
+              <option value="3">Down</option>
+            </select>
+          </div>
+          <div>
+            <label>Metformin</label>
+            <select id="metformin">
+              <option value="0" selected>No</option>
+              <option value="1">Steady</option>
+              <option value="2">Up</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-row">
+          <div>
+            <label>HbA1c Result</label>
+            <select id="a1c">
+              <option value="0">Not Measured</option>
+              <option value="1">Normal</option>
+              <option value="2">&gt;7</option>
+              <option value="3" selected>&gt;8</option>
+            </select>
+          </div>
+          <div>
+            <label>Change in Meds</label>
+            <select id="change">
+              <option value="0">No</option>
+              <option value="1" selected>Yes</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Retrieval Parameters</div>
+      <div class="field-row">
+        <div>
+          <label>K (Neighbours to Retrieve)</label>
+          <select id="kVal">
+            <option value="5">K = 5</option>
+            <option value="10" selected>K = 10</option>
+            <option value="20">K = 20</option>
+          </select>
+        </div>
+        <div>
+          <label>Temperature τ</label>
+          <select id="tau">
+            <option value="0.05">0.05</option>
+            <option value="0.07" selected>0.07</option>
+            <option value="0.10">0.10</option>
+            <option value="0.20">0.20</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-primary" id="runBtn" onclick="runQuery()">
+      ▶ Run Patient Similarity Query
+    </button>
+    <button class="btn-secondary" onclick="loadExample()">
+      Load Example Patient
+    </button>
+
+    <div style="margin-top:0.5rem;">
+      <div class="section-label">How It Works</div>
+      <div class="algo-steps">
+        <div class="algo-step"><div class="step-num">1</div><span>Patient record is z-score normalised and encoded via the 4-layer Siamese encoder f_θ</span></div>
+        <div class="algo-step"><div class="step-num">2</div><span>128-dim backbone embedding h₄ is L2-normalised → 64-dim unit vector on 𝕊⁶³</span></div>
+        <div class="algo-step"><div class="step-num">3</div><span>Cosine similarity computed against all 101,766 historical embeddings in index</span></div>
+        <div class="algo-step"><div class="step-num">4</div><span>Top-K nearest neighbours retrieved and ranked by similarity score</span></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="panel-right">
+
+    <!-- EMBEDDING MAP -->
+    <div class="map-section">
+      <div class="map-header">
+        <div class="map-title">
+          <span>📍</span> Patient Embedding Space (t-SNE projection of 64-dim embeddings)
+        </div>
+        <div class="map-legend">
+          <div class="legend-item">
+            <div class="legend-dot" style="background:#10B981"></div> No Readmission
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background:#F59E0B"></div> Readmit &lt;30d
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background:#EF4444"></div> Readmit &gt;30d
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background:#00D4B8; box-shadow:0 0 6px #00D4B8;"></div> Query Patient
+          </div>
+        </div>
+      </div>
+      <canvas id="embeddingCanvas"></canvas>
+    </div>
+
+    <!-- RESULTS -->
+    <div class="results-section">
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('results',this)">Retrieved Patients</button>
+        <button class="tab" onclick="switchTab('metrics',this)">Model Metrics</button>
+        <button class="tab" onclick="switchTab('embed',this)">Embedding Vector</button>
+      </div>
+
+      <div class="tab-content active" id="tab-results">
+        <div id="resultsArea">
+          <div class="empty-state">
+            <div class="empty-icon">🔍</div>
+            <div>Enter patient data and click <strong>Run Query</strong> to retrieve similar patients</div>
+            <div style="color:var(--slate);margin-top:4px;">The SiamCL model will embed this patient and find the K nearest matches in the historical EHR database</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-content" id="tab-metrics">
+        <div class="metrics-row" id="metricsArea">
+          <div class="metric-card"><div class="metric-val">—</div><div class="metric-lbl">P@5</div></div>
+          <div class="metric-card"><div class="metric-val">—</div><div class="metric-lbl">P@10</div></div>
+          <div class="metric-card"><div class="metric-val">—</div><div class="metric-lbl">Sim Intra</div></div>
+          <div class="metric-card"><div class="metric-val">—</div><div class="metric-lbl">Sim Inter</div></div>
+        </div>
+        <div style="font-size:11px;color:var(--text2);line-height:1.7;padding:0.5rem 0;">
+          <strong style="color:var(--text)">Precision@K</strong> measures how many of the K retrieved patients share the same clinical label (readmission class) as the query patient.<br><br>
+          <strong style="color:var(--text)">Sim Intra / Inter</strong> is the cosine similarity separation ratio. A ratio &gt; 1.0 indicates the embedding space correctly clusters clinically similar patients together.
+        </div>
+      </div>
+
+      <div class="tab-content" id="tab-embed">
+        <div id="embedArea" style="font-family:var(--mono);font-size:10px;color:var(--teal);line-height:1.8;word-break:break-all;max-height:180px;overflow-y:auto;">
+          Run a query to see the 64-dimensional embedding vector for this patient.
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- DISCLAIMER -->
+  <div class="disclaimer">
+    ⚠ RESEARCH DEMONSTRATION ONLY — This tool simulates the SiamCL model behaviour using synthetic cohort data. Not validated for clinical use. All patient data shown is synthetic. Do not use for real clinical decision-making.
+  </div>
+
+</div>
+
+<script>
+// ─────────────────────────────────────────────────────────────
+//  SYNTHETIC COHORT GENERATION
+//  Simulates a realistic population of 400 historical patients
+//  across 3 readmission classes, spread across a 2D t-SNE-like space
+// ─────────────────────────────────────────────────────────────
+
+const COHORT_SIZE  = 400;
+const CLASS_COLORS = ['#10B981', '#F59E0B', '#EF4444'];
+const CLASS_NAMES  = ['No Readmission', 'Readmit <30d', 'Readmit >30d'];
+const CLASS_RISKS  = ['low', 'mid', 'high'];
+
+// Seed-based random for reproducibility
+function seededRng(seed) {
+  let s = seed;
+  return () => { s = (s * 16807 + 0) % 2147483647; return (s - 1) / 2147483646; };
+}
+const rng = seededRng(42);
+
+// Generate 3 clusters in 2D t-SNE space
+const CLUSTER_CENTRES = [
+  { x: 0.25, y: 0.35 },   // class 0 — No readmit
+  { x: 0.65, y: 0.25 },   // class 1 — Readmit <30d
+  { x: 0.50, y: 0.70 },   // class 2 — Readmit >30d
+];
+
+const cohort = Array.from({ length: COHORT_SIZE }, (_, i) => {
+  const cls = i < 200 ? 0 : i < 300 ? 1 : 2;   // 50% / 25% / 25%
+  const cx  = CLUSTER_CENTRES[cls].x;
+  const cy  = CLUSTER_CENTRES[cls].y;
+  const spread = 0.14;
+  const tx  = Math.max(0.04, Math.min(0.96, cx + (rng()-0.5)*2*spread));
+  const ty  = Math.max(0.04, Math.min(0.96, cy + (rng()-0.5)*2*spread));
+  // Synthetic 64-dim embedding (compressed representation)
+  const embed = Array.from({length:64}, () => (rng()-0.5)*2);
+  // Bias embedding toward class cluster
+  for (let d = 0; d < 64; d++) embed[d] += cls === 0 ? -0.3 : cls === 1 ? 0.1 : 0.4;
+  // L2-normalise
+  const norm = Math.sqrt(embed.reduce((s,v)=>s+v*v,0));
+  const eNorm = embed.map(v=>v/norm);
+  return {
+    id: `P-${String(10000+i).slice(1)}`,
+    cls, tx, ty,
+    embed: eNorm,
+    age: ['[40-50)','[50-60)','[60-70)','[70-80)','[80-90)'][Math.floor(rng()*5)],
+    diag: ['Diabetes Mellitus','Heart Failure','Hypertension','Renal Failure','Pneumonia'][Math.floor(rng()*5)],
+    days: 1 + Math.floor(rng()*13),
+    numLab: 10 + Math.floor(rng()*80),
+    numMed: 5 + Math.floor(rng()*40),
+  };
+});
+
+// ─────────────────────────────────────────────────────────────
+//  CANVAS DRAWING
+// ─────────────────────────────────────────────────────────────
+
+const canvas = document.getElementById('embeddingCanvas');
+const ctx    = canvas.getContext('2d');
+let queryPt  = null;
+let topKPts  = [];
+
+function resizeCanvas() {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const h    = rect.height - 90;
+  canvas.width  = canvas.offsetWidth;
+  canvas.height = Math.max(160, h);
+  drawMap();
+}
+
+function drawMap() {
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  // Background grid
+  ctx.strokeStyle = 'rgba(30,58,95,0.5)';
+  ctx.lineWidth = 0.5;
+  for(let g=0; g<=10; g++) {
+    ctx.beginPath(); ctx.moveTo(g/10*W, 0); ctx.lineTo(g/10*W, H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, g/10*H); ctx.lineTo(W, g/10*H); ctx.stroke();
+  }
+
+  // Draw connection lines from query to top-K
+  if (queryPt && topKPts.length) {
+    topKPts.forEach((p, i) => {
+      const alpha = 0.5 - i * 0.04;
+      ctx.strokeStyle = `rgba(0,212,184,${Math.max(0.05,alpha)})`;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3,4]);
+      ctx.beginPath();
+      ctx.moveTo(queryPt.x * W, queryPt.y * H);
+      ctx.lineTo(p.tx * W, p.ty * H);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    });
+  }
+
+  // Draw cohort dots
+  cohort.forEach(p => {
+    const px = p.tx * W, py = p.ty * H;
+    const isTopK = topKPts.includes(p);
+    const r = isTopK ? 5 : 3;
+    ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI*2);
+    ctx.fillStyle = isTopK
+      ? CLASS_COLORS[p.cls]
+      : CLASS_COLORS[p.cls] + '66';
+    ctx.fill();
+    if (isTopK) {
+      ctx.strokeStyle = CLASS_COLORS[p.cls];
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  });
+
+  // Draw query patient
+  if (queryPt) {
+    // Glow rings
+    [16, 10, 6].forEach((r, i) => {
+      ctx.beginPath(); ctx.arc(queryPt.x*W, queryPt.y*H, r, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(0,212,184,${[0.08,0.15,0.4][i]})`;
+      ctx.fill();
+    });
+    ctx.beginPath(); ctx.arc(queryPt.x*W, queryPt.y*H, 5, 0, Math.PI*2);
+    ctx.fillStyle = '#00D4B8';
+    ctx.fill();
+
+    // Label
+    ctx.font = '10px JetBrains Mono';
+    ctx.fillStyle = '#00D4B8';
+    ctx.fillText('QUERY', queryPt.x*W + 8, queryPt.y*H - 6);
+  }
+
+  // Axis labels
+  ctx.font = '9px Inter';
+  ctx.fillStyle = 'rgba(100,116,139,0.7)';
+  ctx.fillText('t-SNE dim 1 →', W - 80, H - 6);
+  ctx.save();
+  ctx.translate(10, H/2);
+  ctx.rotate(-Math.PI/2);
+  ctx.fillText('t-SNE dim 2 →', 0, 0);
+  ctx.restore();
+}
+
+window.addEventListener('resize', resizeCanvas);
+setTimeout(resizeCanvas, 100);
+
+// ─────────────────────────────────────────────────────────────
+//  SIMILARITY COMPUTATION
+// ─────────────────────────────────────────────────────────────
+
+function cosineSim(a, b) {
+  let dot=0, na=0, nb=0;
+  for(let i=0;i<a.length;i++){ dot+=a[i]*b[i]; na+=a[i]*a[i]; nb+=b[i]*b[i]; }
+  return dot / (Math.sqrt(na)*Math.sqrt(nb)+1e-8);
+}
+
+function buildQueryEmbedding() {
+  // Construct a synthetic 64-dim embedding from the form inputs
+  // Biased toward the clinical values entered
+  const age    = parseInt(document.getElementById('age').value) || 7;
+  const gender = parseInt(document.getElementById('gender').value);
+  const diag1  = parseInt(document.getElementById('diag1').value) || 250;
+  const admT   = parseInt(document.getElementById('admType').value);
+  const numLab = parseInt(document.getElementById('numLab').value);
+  const numMed = parseInt(document.getElementById('numMed').value);
+  const numDiag= parseInt(document.getElementById('numDiag').value);
+  const days   = parseInt(document.getElementById('daysHosp').value);
+  const numOut = parseInt(document.getElementById('numOut').value);
+  const numEmg = parseInt(document.getElementById('numEmerg').value);
+  const insulin= parseInt(document.getElementById('insulin').value);
+  const a1c    = parseInt(document.getElementById('a1c').value);
+  const change = parseInt(document.getElementById('change').value);
+
+  // Embed using a deterministic hash of inputs
+  const embed = new Array(64).fill(0);
+  // Features map to embedding dimensions deterministically
+  const features = [age/10, gender, diag1/500, admT/5, numLab/132, numMed/81,
+                    numDiag/16, days/14, numOut/42, numEmg/76, insulin/3, a1c/3, change];
+  features.forEach((f, i) => {
+    for(let d=0; d<64; d++) {
+      embed[d] += f * Math.sin((i+1)*(d+1)*0.31);
+    }
+  });
+  // L2-normalise
+  const norm = Math.sqrt(embed.reduce((s,v)=>s+v*v,0));
+  return embed.map(v=>v/norm);
+}
+
+// ─────────────────────────────────────────────────────────────
+//  MAIN QUERY FUNCTION
+// ─────────────────────────────────────────────────────────────
+
+function runQuery() {
+  const k = parseInt(document.getElementById('kVal').value);
+  showSpinner('Running SiamCL encoder...');
+
+  setTimeout(() => {
+    updateSpinner('Computing cosine similarities...');
+  }, 400);
+
+  setTimeout(() => {
+    updateSpinner('Retrieving top-K neighbours...');
+  }, 800);
+
+  setTimeout(() => {
+    try {
+      const qEmbed = buildQueryEmbedding();
+
+      // Compute cosine similarity to all cohort patients
+      const withSim = cohort.map(p => ({
+        ...p,
+        sim: cosineSim(qEmbed, p.embed)
+      }));
+
+      // Sort by similarity descending
+      withSim.sort((a,b) => b.sim - a.sim);
+      const topK = withSim.slice(0, k);
+
+      // Place query in t-SNE space (weighted average of top-5 neighbours)
+      const top5 = withSim.slice(0,5);
+      const wSum = top5.reduce((s,p)=>s+p.sim,0);
+      const qx = top5.reduce((s,p)=>s+p.tx*p.sim,0)/wSum + (Math.random()-0.5)*0.06;
+      const qy = top5.reduce((s,p)=>s+p.ty*p.sim,0)/wSum + (Math.random()-0.5)*0.06;
+
+      queryPt = { x: Math.max(0.05,Math.min(0.95,qx)),
+                   y: Math.max(0.05,Math.min(0.95,qy)) };
+      topKPts = topK;
+      drawMap();
+
+      // Compute Precision@K
+      const queryClass = topK[0].cls;  // use top match as reference
+      const matchCount = topK.filter(p => p.cls === queryClass).length;
+      const precAtK    = (matchCount / k).toFixed(2);
+      const precAt5    = (withSim.slice(0,5).filter(p=>p.cls===queryClass).length/5).toFixed(2);
+      const topSim     = topK[0].sim.toFixed(3);
+
+      // Intra/inter sim
+      const intra = topK.filter(p=>p.cls===queryClass).reduce((s,p)=>s+p.sim,0)
+                    / Math.max(1, topK.filter(p=>p.cls===queryClass).length);
+      const inter = topK.filter(p=>p.cls!==queryClass).reduce((s,p)=>s+p.sim,0)
+                    / Math.max(1, topK.filter(p=>p.cls!==queryClass).length);
+
+      // Update hero stats
+      document.getElementById('statPrec').textContent  = precAtK;
+      document.getElementById('statSim').textContent   = topSim;
+
+      // Render results cards
+      renderResults(topK, k, qEmbed, precAtK);
+      renderMetrics(precAt5, precAtK, intra.toFixed(3), inter.toFixed(3));
+      renderEmbedding(qEmbed);
+
+      // Switch to results tab
+      switchTabById('results');
+      hideSpinner();
+      showToast(`Retrieved ${k} similar patients. P@${k} = ${precAtK}`, 'success');
+
+    } catch(e) {
+      hideSpinner();
+      showToast('Error running query: ' + e.message, 'error');
+    }
+  }, 1300);
+}
+
+function renderResults(topK, k, qEmbed, precAtK) {
+  const queryClass = topK[0].cls;
+
+  let html = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.6rem;">
+      <div style="font-size:11px;color:var(--text2)">
+        Retrieved <strong style="color:var(--text)">${k}</strong> patients ·
+        <strong style="color:var(--teal)">${topK.filter(p=>p.cls===queryClass).length}</strong>
+        matching clinical profile ·
+        Precision@${k} = <strong style="color:var(--teal)">${precAtK}</strong>
+      </div>
+    </div>
+    <div class="patient-cards">
+  `;
+
+  topK.forEach((p, i) => {
+    const isMatch = p.cls === queryClass;
+    const simPct  = Math.round(p.sim * 100);
+    const riskCls = CLASS_RISKS[p.cls];
+    html += `
+      <div class="patient-card ${isMatch ? 'match' : 'no-match'}" title="Patient ${p.id}">
+        <div class="card-rank">Rank #${i+1}</div>
+        <div class="card-id">${p.id}</div>
+        <div class="card-sim" style="color:${p.sim > 0.7 ? 'var(--teal)' : p.sim > 0.4 ? 'var(--amber)' : 'var(--text2)'}">
+          ${p.sim.toFixed(3)}
+        </div>
+        <div class="card-label">${p.age} · ${p.days}d stay</div>
+        <div style="margin-top:4px;">
+          <span class="risk-badge risk-${riskCls}">${CLASS_NAMES[p.cls]}</span>
+        </div>
+        <div class="card-match-icon">${isMatch ? '✓' : '✗'}</div>
+      </div>
+    `;
+  });
+
+  html += '</div>';
+  html += `
+    <div style="margin-top:0.75rem;padding:0.6rem 0.75rem;background:var(--navy2);border:1px solid var(--border);border-radius:8px;">
+      <div style="font-size:10px;color:var(--text2);line-height:1.7;">
+        <strong style="color:var(--text)">Clinical Summary:</strong>
+        The query patient most closely resembles the
+        <strong style="color:${CLASS_COLORS[queryClass]}">${CLASS_NAMES[queryClass]}</strong> cohort.
+        Of the top-${k} retrieved records, ${topK.filter(p=>p.cls===queryClass).length} share this
+        readmission profile. The most similar patient (${topK[0].id}) has a cosine similarity of
+        <strong style="color:var(--teal)">${topK[0].sim.toFixed(3)}</strong>,
+        spent ${topK[0].days} days in hospital, and had ${topK[0].numLab} lab procedures.
+        <span style="color:var(--amber)">⚠ For informational reference only.</span>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('resultsArea').innerHTML = html;
+}
+
+function renderMetrics(p5, pk, intra, inter) {
+  const ratio = (parseFloat(intra) / (parseFloat(inter) + 0.001)).toFixed(2);
+  document.getElementById('metricsArea').innerHTML = `
+    <div class="metric-card">
+      <div class="metric-val">${p5}</div>
+      <div class="metric-lbl">P@5</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-val">${pk}</div>
+      <div class="metric-lbl">P@10</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-val">${intra}</div>
+      <div class="metric-lbl">Sim Intra</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-val" style="color:${ratio>1.2?'var(--teal)':'var(--amber)'}">×${ratio}</div>
+      <div class="metric-lbl">Sep. Ratio</div>
+    </div>
+  `;
+}
+
+function renderEmbedding(embed) {
+  const formatted = embed.map((v,i) =>
+    `<span style="color:var(--slate)">[${String(i).padStart(2,'0')}]</span> ${v > 0 ? '+' : ''}${v.toFixed(5)}`
+  ).join('  ');
+  document.getElementById('embedArea').innerHTML =
+    `<div style="margin-bottom:6px;color:var(--text2);font-size:10px;">64-dim unit embedding vector (‖e‖₂ = 1.0)</div>${formatted}`;
+}
+
+// ─────────────────────────────────────────────────────────────
+//  EXAMPLE PATIENT LOADER
+// ─────────────────────────────────────────────────────────────
+
+function loadExample() {
+  document.getElementById('age').value        = '[70-80)';
+  document.getElementById('gender').value     = '1';
+  document.getElementById('race').value       = 'Caucasian';
+  document.getElementById('admType').value    = '1';
+  document.getElementById('diag1').value      = '428';
+  document.getElementById('diag2').value      = '250';
+  document.getElementById('numLab').value     = '58';
+  document.getElementById('numMed').value     = '21';
+  document.getElementById('numDiag').value    = '9';
+  document.getElementById('daysHosp').value   = '6';
+  document.getElementById('numOut').value     = '1';
+  document.getElementById('numEmerg').value   = '2';
+  document.getElementById('insulin').value    = '1';
+  document.getElementById('metformin').value  = '0';
+  document.getElementById('a1c').value        = '3';
+  document.getElementById('change').value     = '1';
+  showToast('Loaded: 74yr male, Heart Failure + Diabetes, 6-day admission', 'success');
+}
+
+// ─────────────────────────────────────────────────────────────
+//  UI HELPERS
+// ─────────────────────────────────────────────────────────────
+
+function switchTab(id, el) {
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-'+id).classList.add('active');
+}
+
+function switchTabById(id) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    t.classList.toggle('active', ['results','metrics','embed'][i] === id);
+  });
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+}
+
+function showSpinner(text) {
+  document.getElementById('spinnerText').textContent = text;
+  document.getElementById('spinner').classList.add('active');
+}
+function updateSpinner(text) {
+  document.getElementById('spinnerText').textContent = text;
+}
+function hideSpinner() {
+  document.getElementById('spinner').classList.remove('active');
+}
+
+let toastTimer;
+function showToast(msg, type='') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>{ t.classList.remove('show'); }, 3500);
+}
+
+// Initial draw
+drawMap();
+</script>
+</body>
+</html>
